@@ -1,0 +1,35 @@
+{{/* Run with: helm test <release> */}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "tacos.fullname" . }}-test
+  labels:
+    {{- include "tacos.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    {{- if .Values.backend.enabled }}
+    - name: backend-health
+      image: busybox:1.37
+      command: ["wget", "-qO-", "http://{{ .Values.backend.service.name | default (include "tacos.backend.fullname" .) }}:{{ .Values.backend.service.port }}/api/health"]
+    {{- end }}
+    {{- if .Values.frontend.enabled }}
+    - name: frontend-api-proxy
+      image: busybox:1.37
+      command: ["wget", "-qO-", "http://{{ include "tacos.frontend.fullname" . }}:{{ .Values.frontend.service.port }}/api/health"]
+    {{- end }}
+    {{- if .Values.postgresql.enabled }}
+    {{- $pg := .Values.postgresql }}
+    - name: postgres-query
+      image: {{ printf "%s/%s:%s" $pg.image.registry $pg.image.repository $pg.image.tag }}
+      command: ["psql", "-h", "{{ include "tacos.postgres.fullname" . }}", "-U", "{{ $pg.auth.username }}", "-d", "{{ $pg.auth.database }}", "-c", "SELECT 1;"]
+      env:
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "tacos.postgres.secretName" . }}
+              key: {{ $pg.auth.secretKeys.userPasswordKey }}
+    {{- end }}

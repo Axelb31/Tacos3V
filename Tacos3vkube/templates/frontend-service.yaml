@@ -1,0 +1,17 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tacos.frontend.fullname" . }}
+  labels:
+    {{- include "tacos.labels" . | nindent 4 }}
+    {{- include "tacos.selectorLabels" (list . "frontend") | nindent 4 }}
+spec:
+  type: {{ .Values.frontend.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.frontend.service.port }}
+      targetPort: http
+  selector:
+    {{- include "tacos.selectorLabels" (list . "frontend") | nindent 4 }}
+{{- end }}

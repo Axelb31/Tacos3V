@@ -1,0 +1,97 @@
+# Default values for Tacos3vkube.
+# Override any of these with `-f my-values.yaml` or `--set key=value`.
+
+# Prefix for every resource name. Defaults to the release name.
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+# --- Backend API (Node/Express) ---
+backend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: axelynov31/tacos-backend
+    tag: latest
+    pullPolicy: Always
+  containerPort: 3000
+  # Extra plain env vars passed to the container.
+  env:
+    NODE_ENV: production
+  service:
+    # The frontend image's nginx.conf proxies /api/ to http://backend:3000,
+    # so the service name must match that host unless the image is rebuilt.
+    name: backend
+    type: ClusterIP
+    port: 3000
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: http
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+  resources: {}
+
+# --- Frontend (static site served by nginx) ---
+frontend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: axelynov31/tacos-frontend
+    tag: latest
+    pullPolicy: Always
+  containerPort: 80
+  service:
+    type: ClusterIP
+    port: 80
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+  resources: {}
+
+# --- Ingress in front of the frontend ---
+ingress:
+  enabled: true
+  # Empty uses the cluster's default IngressClass (cloud-provider-kind on kind).
+  className: ""
+  annotations: {}
+  # Leave empty to match any host.
+  host: ""
+  path: /
+  pathType: Prefix
+  tls: []
+  #  - secretName: tacos3v-tls
+  #    hosts:
+  #      - tacos3v.example.com
+
+# --- PostgreSQL, for testing only ---
+# Bitnami subchart (see Chart.yaml): every key under `postgresql:` is passed to it,
+# full list with `helm show values oci://registry-1.docker.io/bitnamicharts/postgresql`.
+# Credentials are passed to the backend as DB_* env vars.
+# Do not use these defaults outside a test cluster.
+postgresql:
+  enabled: true
+  architecture: standalone
+  auth:
+    database: tacos
+    username: tacos
+    password: tacos-test
+    postgresPassword: tacos-admin-test
+  primary:
+    persistence:
+      enabled: true
+      size: 1Gi
+      # Empty uses the cluster's default StorageClass.
+      storageClass: ""
