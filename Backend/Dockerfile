@@ -14,3 +14,4 @@ COPY --chown=node:node index.js menu.json ./
 
 EXPOSE 3000
 CMD ["node", "index.js"]
+# test ci 1796995039
